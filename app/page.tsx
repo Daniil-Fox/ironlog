@@ -40,6 +40,16 @@ const dnum = (s: string) => { const [a, b, c] = s.split("-").map(Number); return
 const fmt = (s: number) => `${Math.floor(s / 60)}:${pad(s % 60)}`;
 const fmtLong = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}` : fmt(s));
 const send = (p: unknown) => fetch("/api/workouts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p) }).then(r => r.ok).catch(() => false);
+// Гость работает только локально: история тренировок хранится в браузере и не уходит на сервер
+const LH = "iron-log-history";
+type WLog = { id: string; sessionKey: string; title: string; programSlug: string; note: string | null; startedAt: string; finishedAt: string | null; sets: { id: string; exerciseName: string; exerciseOrder: number; exerciseNote: string | null; setType: string; weight: number; reps: number; completed: boolean; order: number }[] };
+const loadLocal = (): WLog[] => { try { const d = JSON.parse(localStorage.getItem(LH) || "[]"); return Array.isArray(d) ? d : []; } catch { return []; } };
+const saveLocal = (p: any) => {
+  const sets = (p.exercises as any[]).flatMap((e, ei) => (e.sets as any[]).map((s, o) => ({ id: `${p.sessionKey}-${ei}-${o}`, exerciseName: String(e.name), exerciseOrder: Number.isInteger(e.exerciseOrder) ? e.exerciseOrder : ei, exerciseNote: e.note || null, setType: s.setType === "warmup" ? "warmup" : "working", weight: Number(s.weight) || 0, reps: Number(s.reps) || 0, completed: !!s.completed, order: o })));
+  const log: WLog = { id: p.sessionKey, sessionKey: p.sessionKey, title: p.title, programSlug: p.programSlug, note: p.note || null, startedAt: p.startedAt, finishedAt: p.finishedAt ?? null, sets };
+  const all = [log, ...loadLocal().filter(w => w.sessionKey !== log.sessionKey)].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  try { localStorage.setItem(LH, JSON.stringify(all)); return true; } catch { return false; }
+};
 const t = (name: string, muscle: string, equipment: string): Tpl => ({ name, muscle, equipment });
 const mkSet = (): SetRow => ({ id: uid(), kg: "", reps: "", done: false });
 const mkEx = (x: Tpl, n = 3): Ex => ({ ...x, id: uid(), sets: Array.from({ length: x.ns ?? n }, mkSet) });
@@ -169,7 +179,6 @@ export default function HomePage() {
   const [updatePlan, setUpdatePlan] = useState(true);
   const [history, setHistory] = useState<any[]>([]);
   const [openId, setOpenId] = useState("");
-  const [remote, setRemote] = useState<LibraryItem[]>([]);
   const [toast, setToast] = useState("");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [cfg, setCfg] = useState<Cfg>(DEFAULT_CFG);
@@ -177,7 +186,6 @@ export default function HomePage() {
   const [onb, setOnb] = useState(false), [pLoaded, setPLoaded] = useState(false);
   const [me, setMe] = useState<{ name: string | null; image: string | null } | null>(null), [authOk, setAuthOk] = useState(true);
   const [swapOpen, setSwapOpen] = useState(false), [swapPick, setSwapPick] = useState<number | null>(null);
-  const [tr, setTr] = useState<Record<string, string>>({});
   const [dtab, setDtab] = useState<"desk" | "course" | "cal">("desk"), [xpOpen, setXpOpen] = useState(false), [foodAdd, setFoodAdd] = useState(false);
   const [planSec, setPlanSec] = useState<"mine" | "me" | "lib">("mine"), [pDetail, setPDetail] = useState<Preset | null>(null);
   const [wDetail, setWDetail] = useState<{ k: number; date: string; idx: number; log?: LogItem } | null>(null);
@@ -188,9 +196,9 @@ export default function HomePage() {
   const ep = programs.find(p => p.id === editId);
   const lib = useMemo(() => {
     const m = new Map<string, LibraryItem>();
-    [...exerciseLibrary, ...remote].forEach(i => m.set(i.name.trim().toLowerCase(), i));
+    exerciseLibrary.forEach(i => m.set(i.name.trim().toLowerCase(), i));
     return [...m.values()];
-  }, [remote]);
+  }, []);
   const prevMap = useMemo(() => {
     const m: Record<string, { kg: string; reps: string }[]> = {};
     for (const w of history) {
@@ -220,9 +228,11 @@ export default function HomePage() {
     } catch {}
     if (!ps.length) { ps = [fromPreset(CATALOG.find(x => x.id === "ul4") ?? CATALOG[0])]; setActiveId(ps[0].id); }
     setPrograms(ps); setReady(true);
-    flush(); loadHistory();
-    fetch("/api/exercises").then(r => (r.ok ? r.json() : Promise.reject())).then(d => setRemote(d.exercises ?? [])).catch(() => {});
   }, []);
+  useEffect(() => {
+    if (!pLoaded) return;
+    if (me) { flush(); loadHistory(); } else setHistory(loadLocal());
+  }, [pLoaded, me]);
   useEffect(() => { if (ready) localStorage.setItem(LS, JSON.stringify({ programs, activeId, session })); }, [ready, programs, activeId, session]);
   const active = !!session || !!rest;
   useEffect(() => { if (!active) return; const id = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(id); }, [active]);
@@ -253,7 +263,6 @@ export default function HomePage() {
     try {
       const d = JSON.parse(localStorage.getItem("iron-log-profile") || "null");
       if (d) { p = d.profile ?? null; c = { ...DEFAULT_CFG, ...d.cfg }; }
-      setTr(JSON.parse(localStorage.getItem("iron-log-tr") || "{}"));
     } catch {}
     setProfile(p); setCfg(c);
     const a = new URLSearchParams(location.search).get("auth");
@@ -269,17 +278,6 @@ export default function HomePage() {
     const id = setTimeout(() => fetch("/api/me", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ profile, settings: cfg }) }).catch(() => {}), 800);
     return () => clearTimeout(id);
   }, [profile, cfg, pLoaded, me]);
-  useEffect(() => {
-    const need = [detail?.name, detail?.desc, ...(detail?.instructions ?? [])].filter((x): x is string => !!x && !/[а-яё]/i.test(x) && !tr[x]);
-    if (!need.length) return;
-    let on = true;
-    fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texts: need }) })
-      .then(r => (r.ok ? r.json() : Promise.reject())).then(d => {
-        if (!on) return;
-        setTr(o => { const n = { ...o }; need.forEach((x, i) => { if (d.texts?.[i] && d.texts[i] !== x) n[x] = d.texts[i]; }); localStorage.setItem("iron-log-tr", JSON.stringify(n)); return n; });
-      }).catch(() => {});
-    return () => { on = false; };
-  }, [detail]);
 
   const nutri = useNutri(!!me, ready);
   useEffect(() => { applyTheme(cfg.theme); }, [cfg.theme]);
@@ -289,7 +287,7 @@ export default function HomePage() {
   const setProg = (id: string, fn: (p: Prog) => Prog) => setPrograms(ps => ps.map(p => (p.id === id ? fn(p) : p)));
   const startFor = (p: Prog, idx: number) => {
     const d = p.days[idx]; if (!d?.ex.length) return setToast("В этом дне нет упражнений");
-    setSession({ key: `s-${uid()}-${Date.now()}`, startedAt: new Date().toISOString(), progId: p.id, dayIdx: idx, title: d.title, ex: fixSg(d.ex).map(x => mkEx(x, ecfg.sets)), cur: 0 }); setOpen(true);
+    setSession({ key: `s-${crypto.randomUUID()}`, startedAt: new Date().toISOString(), progId: p.id, dayIdx: idx, title: d.title, ex: fixSg(d.ex).map(x => mkEx(x, ecfg.sets)), cur: 0 }); setOpen(true);
   };
   const record = () => {
     if (!session || !ex || si < 0 || reps < 1) return;
@@ -359,7 +357,8 @@ export default function HomePage() {
     if (done.length) {
       const payload = { sessionKey: session.key, title: session.title, programSlug: session.progId, startedAt: session.startedAt, finishedAt: new Date().toISOString(), note: "",
         exercises: done.map((e, i) => ({ name: e.name, exerciseOrder: i, note: "", sets: e.sets.map((s, o) => ({ setType: "working", weight: Number(s.kg) || 0, reps: Number(s.reps) || 0, completed: true, order: o })) })) };
-      if (await send(payload)) { await loadHistory(); setToast(`Тренировка сохранена${gained ? ` · +${gained} XP` : ""}`); }
+      if (!me) { if (saveLocal(payload)) { setHistory(loadLocal()); setToast(`Тренировка сохранена на устройстве${gained ? ` · +${gained} XP` : ""}`); } else setToast("Не удалось сохранить: нет места в хранилище браузера"); }
+      else if (await send(payload)) { await loadHistory(); setToast(`Тренировка сохранена${gained ? ` · +${gained} XP` : ""}`); }
       else { localStorage.setItem(PQ, JSON.stringify([...JSON.parse(localStorage.getItem(PQ) || "[]"), payload])); setToast("Нет связи — сохраню позже"); }
     }
     setSession(null); setOpen(false); setFinishOpen(false); setRest(null); setTab("hist");
@@ -377,7 +376,6 @@ export default function HomePage() {
   const selN = dnum(sel);
   const selPlan = planOv(prog, sel), selDay = prog.days[selPlan.idx], sch = planOv(prog, sel, false), aheadSel = ahead(prog, sel);
   const selShort = new Date(selN * 864e5).toLocaleDateString("ru-RU", { day: "numeric", month: "long", timeZone: "UTC" });
-  const trl = (x: string) => (/[а-яё]/i.test(x) ? x : tr[x] ?? x);
   const crs: Course = prog.course ?? { n: 0, log: [], prev: [] };
   const fullLog = crs.log.filter(l => l.full), todayFull = fullLog.some(l => l.date === today), todayPlan = planOv(prog, today);
   const upc = (cnt: number) => {
@@ -558,7 +556,7 @@ export default function HomePage() {
       {tab === "lib" && <>
         <h1>Упражнения</h1>
         <Library items={lib} onPick={showInfoItem} onInfo={showInfoItem} fav={favs} onFav={toggleFav} />
-        <p className="hint">Exercise data by <a href="https://repdb.co" target="_blank" rel="noreferrer">RepDB</a> · изображения: free-exercise-db</p>
+        <p className="hint">Изображения упражнений: <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noreferrer">free-exercise-db</a> (общественное достояние)</p>
       </>}
 
       {tab === "food" && <FoodView profile={profile} cfg={cfg} setCfg={setCfg} perWeek={(prog.cycle.filter(Boolean).length / prog.cycle.length) * 7} trainOn={ds => planOv(prog, ds).train} nutri={nutri} onProfile={() => setOnb(true)} openAdd={foodAdd} onOpened={() => setFoodAdd(false)} />}
@@ -688,13 +686,13 @@ export default function HomePage() {
         {programs.length > 1 && <button className="btn ghost wide danger" onClick={() => { const rest2 = programs.filter(p => p.id !== ep.id); setPrograms(rest2); if (activeId === ep.id) setActiveId(rest2[0].id); setEditId(null); }}>Удалить программу</button>}
       </Sheet>}
       {picker && <Sheet tall title={picker.mode === "replace" ? "Выбрать замену" : "Добавить упражнение"} onClose={() => setPicker(null)}><Library items={lib} onPick={pick} onInfo={showInfoItem} fav={favs} onFav={toggleFav} /></Sheet>}
-      {detail && <Sheet title={trl(detail.name)} onClose={() => setDetail(null)}>
+      {detail && <Sheet title={detail.name} onClose={() => setDetail(null)}>
         <div className="demo"><Pic m={detail.m} anim /></div>
         <div className="fav-row"><p className="hint left">{detail.muscle} · {detail.equipment}</p>
           <button className={`fav-t${favs.includes(detail.name) ? " on" : ""}`} onClick={() => toggleFav(detail.name)}><Star fill={favs.includes(detail.name) ? "currentColor" : "none"} />{favs.includes(detail.name) ? "В избранном" : "В избранное"}</button></div>
         {detail.tags?.length ? <div className="qchips">{detail.tags.map(g => <span className="stag ok" key={g}>{g}</span>)}</div> : null}
-        {detail.desc && <p className="desc">{trl(detail.desc)}</p>}
-        {detail.instructions?.length ? <ol className="steps">{detail.instructions.map((x, i) => <li key={i}>{trl(x)}</li>)}</ol> : <p>{detail.tip || "Двигайся подконтрольно, в комфортной амплитуде."}</p>}
+        {detail.desc && <p className="desc">{detail.desc}</p>}
+        {detail.instructions?.length ? <ol className="steps">{detail.instructions.map((x, i) => <li key={i}>{x}</li>)}</ol> : <p>{detail.tip || "Двигайся подконтрольно, в комфортной амплитуде."}</p>}
       </Sheet>}
       {listOpen && session && <Sheet title="Упражнения тренировки" onClose={() => setListOpen(false)}>
         <ul className="list">{session.ex.map((e, i) => { const n = e.sets.filter(s => s.done).length; return <li className={`prow tap ${ssClass(session.ex, i)}`} key={e.id} onClick={() => { upd(s => ({ ...s, cur: i })); setListOpen(false); }}><Pic m={media(e)} /><div><b>{e.name}</b><small>{n}/{e.sets.length} подходов</small></div><InfoBtn onClick={() => showInfo(e.name, e.muscle, e.equipment)} />{n === e.sets.length ? <Check className="okc" /> : i === session.cur ? <span className="tag">Сейчас</span> : null}</li>; })}</ul>

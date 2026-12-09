@@ -60,11 +60,14 @@ model WorkoutLog {
   user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   title       String
   programSlug String
-  sessionKey  String      @unique
+  sessionKey  String
   note        String?
   startedAt   DateTime    @default(now())
   finishedAt  DateTime?
   sets        SetLog[]
+
+  @@unique([userId, sessionKey])
+  @@index([userId, startedAt])
 }
 
 model SetLog {
