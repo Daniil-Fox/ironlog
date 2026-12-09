@@ -1,0 +1,82 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String      @id @default(cuid())
+  name        String?
+  email       String?     @unique
+  image       String?
+  provider    String?
+  providerId  String?
+  profile     Json?
+  settings    Json?
+  nutrition   Json?
+  workouts    WorkoutLog[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+}
+
+model Program {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  title       String
+  description String
+  workouts    WorkoutTemplate[]
+}
+
+model WorkoutTemplate {
+  id          String      @id @default(cuid())
+  programId   String
+  program     Program     @relation(fields: [programId], references: [id], onDelete: Cascade)
+  order       Int
+  title       String
+  subtitle    String
+  exercises   ExerciseTemplate[]
+  @@unique([programId, order])
+}
+
+model ExerciseTemplate {
+  id          String      @id @default(cuid())
+  workoutId   String
+  workout     WorkoutTemplate @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  order       Int
+  name        String
+  muscle      String
+  equipment   String
+  mediaUrl    String?
+  instructions String
+  @@unique([workoutId, order])
+}
+
+model WorkoutLog {
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  programSlug String
+  sessionKey  String      @unique
+  note        String?
+  startedAt   DateTime    @default(now())
+  finishedAt  DateTime?
+  sets        SetLog[]
+}
+
+model SetLog {
+  id          String      @id @default(cuid())
+  workoutLogId String
+  workoutLog  WorkoutLog @relation(fields: [workoutLogId], references: [id], onDelete: Cascade)
+  exerciseName String
+  exerciseOrder Int       @default(0)
+  exerciseNote String?
+  setType     String
+  weight      Float
+  reps        Int
+  completed   Boolean    @default(false)
+  order       Int
+}
