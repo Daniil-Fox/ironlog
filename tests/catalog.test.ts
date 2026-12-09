@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { exerciseLibrary } from "@/app/library";
-import { CATALOG, forMe, isSafeMode, rx } from "@/app/programs";
-import { CATS, FOODS } from "@/app/foods";
-import { LOCAL_MEDIA } from "@/app/media";
-import { DEFAULT_CFG, type Profile } from "@/app/personal";
+import { exerciseLibrary } from "@/entities/exercise";
+import { CATALOG, forMe, isSafeMode, rx } from "@/entities/program";
+import { CATS, FOODS } from "@/entities/food";
+import { LOCAL_MEDIA } from "@/entities/exercise";
+import { DEFAULT_CFG, type Profile } from "@/entities/user";
 
 // Эти проверки охраняют данные, которые на этапе 4 переедут из исходников в БД: счётчики должны сойтись.
 describe("встроенные каталоги (контрольные счётчики для миграции)", () => {

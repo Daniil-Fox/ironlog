@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { COOKIE, signSession } from "@/lib/auth";
+import { prisma } from "@/server/lib/prisma";
+import { COOKIE, signSession } from "@/server/auth/session";
 
 export async function GET(req: NextRequest) {
   const base = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin, q = req.nextUrl.searchParams;

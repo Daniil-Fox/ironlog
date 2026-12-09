@@ -120,3 +120,32 @@ Body, useNutri → Sheet / foods (типы)
 2. **Идентичность по имени**: каталог RepDB мёржится с встроенным по `name.toLowerCase()`, внешний элемент **перекрывает** встроенный (теряется встроенная подсказка `tip`).
 3. **Нет страховочной сетки**: ни одного теста. Критичные чистые функции (`planOv`, `targets`, `suggest`, XP) нужно сначала зафиксировать characterization-тестами, потом двигать.
 4. **FSD-слой `pages` конфликтует с Next.js Pages Router**, если лежит в `src/pages` (решение D1).
+
+
+## 8. Состояние после этапа 1 (срез «каркас FSD + серверный слой»)
+
+Реализовано (код проверен: `tsc`, `eslint`, `madge`, 97 тестов, `next build` в среде с заглушкой Prisma):
+
+```
+app/                    маршруты Next.js (тонкие): page.tsx = реэкспорт, layout.tsx, api/*/route.ts
+pages/README.md         заглушка: Next не принимает src/pages за Pages Router (решение D1, проверено сборкой)
+instrumentation.ts      проверка конфигурации при старте production
+src/
+  pages/home/           HomePage.tsx (650 строк, было 780; нарезка на widgets/features — следующий срез)
+  widgets/              nutrition-dashboard, progress-dashboard, program-catalog, exercise-library
+  features/             edit-profile, manage-supersets, track-nutrition, auth
+  entities/             user, exercise, program, progress, food, workout (у каждого index.ts — публичный API)
+  shared/               ui (Sheet, InfoBtn, Pic, Stepper, SwipeRow), lib (date, id, theme), api (client), constants, styles
+  server/               auth (сессии), lib (prisma, http, logger, startup), validators (Zod), repositories, services, policies
+```
+
+Автоматически проверяется (`npm run check`): типы, границы слоёв FSD и запрет импорта серверного кода из клиентского (ESLint `no-restricted-imports`, проверено на заведомо неверных импортах), отсутствие циклических зависимостей (`madge`), тесты.
+
+Единый формат API: успех `{ data, meta? }`, ошибка `{ error: { code, message, details? } }`; клиент `shared/api/client.ts` разворачивает конверт и бросает `ApiError`.
+
+Известные отступления от целевой структуры (сознательно оставлены до следующих этапов):
+- Данные каталогов (`library.ts`, `catalog.ts`, `foods.ts`, `media.ts`) пока лежат в `entities/*/model` — переезжают в БД на этапе 4.
+- `catalog.ts` содержит и данные пресетов, и логику подбора (`rx`, `forMe`, `SAFE`) — разделяются при переносе данных.
+- Логика подбора нагрузки пока определяет «базовое» упражнение по названию (`entities/exercise/lib/progression.ts`) — заменяется атрибутами по решению D2.
+- Межслайсовые импорты внутри одного слоя (например, `workout → program` по типам) пока разрешены; строгий запрет добавим после нарезки `HomePage`.
+- `HomePage` остаётся крупным клиентским компонентом.

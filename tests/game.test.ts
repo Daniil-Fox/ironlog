@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { dayXp, lvlOf, mergeCfg, need, nutriXp, T, workoutXp } from "@/app/game";
-import { DEFAULT_CFG } from "@/app/personal";
+import { dayXp, lvlOf, need, nutriXp, T, workoutXp } from "@/entities/progress";
+import { mergeCfg } from "@/entities/program";
+import { DEFAULT_CFG } from "@/entities/user";
 
 describe("уровни и опыт", () => {
   it("порог уровня растёт на 500 за уровень", () => {

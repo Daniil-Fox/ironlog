@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = vi.hoisted(() => ({ value: undefined as string | undefined }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (store.value === undefined ? undefined : { value: store.value }) }) }));
-vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+vi.mock("@/server/lib/prisma", () => ({ prisma: {} }));
 
-import { authSecret, sessionUserId, signSession } from "@/lib/auth";
+import { authSecret, sessionUserId, signSession } from "@/server/auth/session";
 
 beforeEach(() => { store.value = undefined; });
 afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); });
@@ -52,5 +52,25 @@ describe("подпись сессии", () => {
   it("мусор и отсутствие cookie → null", async () => {
     expect(await sessionUserId()).toBeNull();
     for (const v of ["", "abc", "a.b", "...."]) { store.value = v; expect(await sessionUserId(), v).toBeNull(); }
+  });
+});
+
+describe("проверка конфигурации при старте production", () => {
+  it("слабый секрет → процесс завершается с кодом 1", async () => {
+    vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("AUTH_SECRET", "short");
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { assertProductionConfig } = await import("@/server/lib/startup");
+    assertProductionConfig();
+    expect(exit).toHaveBeenCalledWith(1);
+    exit.mockRestore();
+  });
+  it("нормальный секрет → продолжаем", async () => {
+    vi.stubEnv("NODE_ENV", "production"); vi.stubEnv("AUTH_SECRET", "z".repeat(48));
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+    const { assertProductionConfig } = await import("@/server/lib/startup");
+    assertProductionConfig();
+    expect(exit).not.toHaveBeenCalled();
+    exit.mockRestore();
   });
 });

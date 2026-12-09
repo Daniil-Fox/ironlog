@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DISHES, portion, SLOTS, targets } from "@/app/nutrition";
-import { DEFAULT_CFG, type Profile } from "@/app/personal";
+import { DISHES, portion, SLOTS, targets } from "@/entities/food";
+import { DEFAULT_CFG, type Profile } from "@/entities/user";
 
 const man: Profile = { sex: "m", age: 30, height: 180, weight: 80, goal: "mass", level: "amateur" };
 

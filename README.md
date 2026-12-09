@@ -256,3 +256,12 @@ Required attribution: [Exercise data by RepDB (repdb.co)](https://repdb.co)
 - **RepDB убран:** удалены `/api/exercises` и `/api/translate`, подгрузка внешнего каталога и ссылка-атрибуция. Каталог — встроенный (96 упражнений), расширяется собственными данными.
 - **Миграция БД для локальной разработки:** изменилась схема `WorkoutLog` — выполни `npx prisma db push` (данных не удаляет) или пересоздай локальную БД.
 - **Тесты:** `npm test` (Vitest), `npm run typecheck`.
+
+
+## Структура кода (этап 1)
+
+Код организован по Feature-Sliced Design: `app/` (маршруты Next.js) → `src/pages` → `widgets` → `features` → `entities` → `shared`, серверная часть — `src/server` (validators → services → repositories, policies, auth). Подробности — `docs/ARCHITECTURE.md`.
+
+Команды: `npm run check` (типы + границы слоёв + циклы + тесты), по отдельности: `npm run typecheck`, `npm run lint`, `npm run circular`, `npm test`.
+
+Формат ответов API: `{ "data": …, "meta": … }` или `{ "error": { "code", "message", "details" } }`.

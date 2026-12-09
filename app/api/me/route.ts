@@ -1,27 +1,22 @@
-import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { sessionUserId } from "@/lib/auth";
+import { handle, ok, readJson } from "@/server/lib/http";
+import { log } from "@/server/lib/logger";
+import { sessionUserId } from "@/server/auth/session";
+import { requireUser } from "@/server/policies/auth";
+import { meUpdate } from "@/server/validators/user";
+import { userService } from "@/server/services/user.service";
 
-const authOk = () => !!(process.env.YANDEX_CLIENT_ID && process.env.YANDEX_CLIENT_SECRET);
-
-export async function GET() {
+export const GET = handle("me.get", async () => {
   try {
-    const id = await sessionUserId();
-    const u = id ? await prisma.user.findUnique({ where: { id } }) : null;
-    return NextResponse.json({ authOk: authOk(), user: u ? { name: u.name, image: u.image } : null, profile: u?.profile ?? null, settings: u?.settings ?? null });
-  } catch {
-    return NextResponse.json({ authOk: authOk(), user: null, profile: null, settings: null });
+    return ok(await userService.me(await sessionUserId()));
+  } catch (error) {
+    // БД недоступна: приложение продолжает работать как гостевое
+    log.warn("me.get.fallback", { error });
+    return ok({ authOk: Boolean(process.env.YANDEX_CLIENT_ID && process.env.YANDEX_CLIENT_SECRET), user: null, profile: null, settings: null });
   }
-}
+});
 
-export async function PUT(req: NextRequest) {
-  try {
-    const id = await sessionUserId();
-    if (!id) return NextResponse.json({ error: "Нужен вход" }, { status: 401 });
-    const b = await req.json();
-    await prisma.user.update({ where: { id }, data: { profile: b.profile ?? undefined, settings: b.settings ?? undefined } });
-    return NextResponse.json({ ok: true });
-  } catch {
-    return NextResponse.json({ error: "Не удалось сохранить профиль. Выполни миграцию БД." }, { status: 500 });
-  }
-}
+export const PUT = handle("me.put", async req => {
+  const user = await requireUser();
+  await userService.saveMe(user.id, meUpdate.parse(await readJson(req, 200_000)));
+  return ok({ saved: true });
+});

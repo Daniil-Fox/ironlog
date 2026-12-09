@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CFG, erng, isCompound, startKg, suggest, type Profile } from "@/app/personal";
+import { DEFAULT_CFG, type Profile } from "@/entities/user";
+import { erng, isCompound, startKg, suggest } from "@/entities/exercise";
 
 const p: Profile = { sex: "m", age: 30, height: 180, weight: 80, goal: "mass", level: "amateur" };
 const bench = { name: "Жим штанги лёжа", muscle: "Грудь", equipment: "Штанга" };

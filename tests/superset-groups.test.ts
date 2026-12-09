@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { fixSg, partnerIdx, ssClass } from "@/app/superset";
-import { SUBS, tagsOf } from "@/app/groups";
-import { exerciseLibrary } from "@/app/library";
+import { fixSg, partnerIdx, ssClass } from "@/features/manage-supersets";
+import { SUBS, tagsOf } from "@/entities/exercise";
+import { exerciseLibrary } from "@/entities/exercise";
 
 describe("суперсеты", () => {
   it("fixSg оставляет только пары соседей", () => {
