@@ -7,3 +7,8 @@ export const fmtLong = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}:${pa
 // n — номер дня от эпохи (UTC)
 export const ymdN = (n: number) => new Date(n * 864e5).toISOString().slice(0, 10);
 export const todayS = () => ymd(new Date());
+
+export const WD = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
+// «сегодня» / «завтра» / «5 июн.»
+export const dayLabel = (ds: string, today: string) =>
+  ds === today ? "сегодня" : ds === ymdN(dnum(today) + 1) ? "завтра" : new Date(dnum(ds) * 864e5).toLocaleDateString("ru-RU", { day: "numeric", month: "short", timeZone: "UTC" });

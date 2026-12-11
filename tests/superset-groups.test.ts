@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fixSg, partnerIdx, ssClass } from "@/features/manage-supersets";
+import { fixSg, partnerIdx, ssClass } from "@/entities/program";
 import { SUBS, tagsOf } from "@/entities/exercise";
 import { exerciseLibrary } from "@/entities/exercise";
 

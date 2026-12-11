@@ -262,6 +262,8 @@ Required attribution: [Exercise data by RepDB (repdb.co)](https://repdb.co)
 
 Код организован по Feature-Sliced Design: `app/` (маршруты Next.js) → `src/pages` → `widgets` → `features` → `entities` → `shared`, серверная часть — `src/server` (validators → services → repositories, policies, auth). Подробности — `docs/ARCHITECTURE.md`.
 
+Тесты включают сквозные UI-сценарии главного экрана (jsdom + Testing Library): тренировка гостя и вошедшего пользователя, офлайн-очередь, календарь, редактор программы.
+
 Команды: `npm run check` (типы + границы слоёв + циклы + тесты), по отдельности: `npm run typecheck`, `npm run lint`, `npm run circular`, `npm test`.
 
 Формат ответов API: `{ "data": …, "meta": … }` или `{ "error": { "code", "message", "details" } }`.

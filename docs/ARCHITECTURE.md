@@ -149,3 +149,32 @@ src/
 - Логика подбора нагрузки пока определяет «базовое» упражнение по названию (`entities/exercise/lib/progression.ts`) — заменяется атрибутами по решению D2.
 - Межслайсовые импорты внутри одного слоя (например, `workout → program` по типам) пока разрешены; строгий запрет добавим после нарезки `HomePage`.
 - `HomePage` остаётся крупным клиентским компонентом.
+
+
+## 9. Состояние после этапа 1 (срез 2: нарезка `HomePage`)
+
+`src/pages/home/ui/HomePage.tsx`: **780 → 144 строки**, чистая композиция. Что куда ушло:
+
+| Было в `HomePage` | Стало |
+|---|---|
+| localStorage программ и сессии | `pages/home/model/useLocalStore` |
+| профиль, настройки, вход, тема | `pages/home/model/useAccount` |
+| история, очередь отправки, `prevMap`, дни с тренировками | `pages/home/model/useHistory` |
+| опыт, уровень, питание за сегодня | `pages/home/model/gameState` (чистая функция) |
+| идущая тренировка, запись подхода, отдых, суперсеты | `features/track-sets` (`useWorkoutSession`, чистые `afterRecord`, `canRemoveSet`) |
+| завершение тренировки, сохранение, курс | `features/create-workout` (`finishWorkout`, `summarize`, `payloadOf`) + `CourseDoneSheet` |
+| правки программы, смена дня в календаре, очередь тренировок, итог курса | чистые функции `entities/program/lib` (`editDay`, `changeSets`, `toggleSuperset`, `dayFromSession`, `setDayChoice`, `clearOverride`, `upcoming`, `courseView`, `completeWorkout`) |
+| прошлые подходы, группировка истории | `entities/workout/lib/stats` |
+| правила суперсетов | `entities/program/lib/superset` (доменные правила, не фича) |
+| экран тренировки, список упражнений, завершение | `widgets/workout-session` |
+| рабочий стол, курс, заголовок «Сегодня», карточка тренировки | `widgets/dashboard` |
+| календарь и смена расписания дня | `widgets/workout-calendar` (+ `useCalendar`) |
+| редактор программы | `widgets/program-editor` |
+| карточка упражнения | `widgets/exercise-library` |
+| верхняя и нижняя навигация | `widgets/navigation` |
+| вкладки планов / профиля / истории | `pages/programs`, `pages/profile`, `pages/history` |
+| сетевые вызовы | `entities/workout/api`, `shared/api/client` |
+
+Границы теперь проверяются строже: **слайсы одного слоя (widgets / features / pages) не импортируют друг друга** (ESLint, проверено на заведомо неверных импортах). Единственное исключение — `pages/home`, которая по назначению собирает остальные страницы.
+
+Известные остатки: `FoodView` (303 строки), `BodyView` и `Plans` перенесены целиком и ещё не разбиты; `entities` пока импортируют друг друга через публичные `index.ts` (program ↔ progress/user/exercise, workout → program); `catalog.ts` смешивает данные и логику (разделится при переносе данных в БД, этап 4).
