@@ -9,7 +9,9 @@ describe("уровни и опыт", () => {
     expect([T(1), T(2), T(3)]).toEqual([0, 3000, 6500]);
   });
   it("lvlOf: границы и потолок 10 уровня", () => {
-    expect([lvlOf(0), lvlOf(2999), lvlOf(3000), lvlOf(1e9)]).toEqual([1, 1, 2, 10]);
+    expect([lvlOf(0), lvlOf(2999), lvlOf(3000), lvlOf(1e9)]).toEqual([
+      1, 1, 2, 10,
+    ]);
   });
   it("workoutXp: подход +2, упражнение +10, бонус 50/35/20", () => {
     expect(workoutXp(10, 3, 10)).toBe(100); // все подходы
@@ -23,13 +25,31 @@ describe("уровни и опыт", () => {
     expect(dayXp(3, 2000, null)).toBe(12); // цели нет
   });
   it("nutriXp: будущие дни опыта не дают", () => {
-    const diary = { "2026-01-01": [{ k: 100, g: 600 }, { k: 100, g: 600 }, { k: 100, g: 600 }], "2099-01-01": [{ k: 1, g: 1 }] };
+    const diary = {
+      "2026-01-01": [
+        { k: 100, g: 600 },
+        { k: 100, g: 600 },
+        { k: 100, g: 600 },
+      ],
+      "2099-01-01": [{ k: 1, g: 1 }],
+    };
     expect(nutriXp(diary, "2026-06-01", () => 1800)).toBe(27);
   });
   it("mergeCfg: сдвиги по цели и номеру блока", () => {
-    expect(mergeCfg(DEFAULT_CFG, "strength", 2)).toMatchObject({ sets: 5, rest: 150, reps: { strength: [4, 6] } });
-    expect(mergeCfg(DEFAULT_CFG, "fatloss", 5)).toMatchObject({ sets: 5, rest: 90, reps: { fatloss: [13, 18] } });
-    expect(mergeCfg(DEFAULT_CFG, "mass", 0)).toMatchObject({ sets: 3, rest: 120 }); // блок 0 — без сдвига
+    expect(mergeCfg(DEFAULT_CFG, "strength", 2)).toMatchObject({
+      sets: 5,
+      rest: 150,
+      reps: { strength: [4, 6] },
+    });
+    expect(mergeCfg(DEFAULT_CFG, "fatloss", 5)).toMatchObject({
+      sets: 5,
+      rest: 90,
+      reps: { fatloss: [13, 18] },
+    });
+    expect(mergeCfg(DEFAULT_CFG, "mass", 0)).toMatchObject({
+      sets: 3,
+      rest: 120,
+    }); // блок 0 — без сдвига
   });
   it("mergeCfg не мутирует исходные настройки", () => {
     const before = JSON.stringify(DEFAULT_CFG);
@@ -37,3 +57,5 @@ describe("уровни и опыт", () => {
     expect(JSON.stringify(DEFAULT_CFG)).toBe(before);
   });
 });
+
+// comment for commit
