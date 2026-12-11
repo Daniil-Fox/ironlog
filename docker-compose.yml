@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16
+    container_name: ironlog-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ironlog
+      POSTGRES_PASSWORD: artyomov1ch
+      POSTGRES_DB: ironlog
+    ports:
+      - "5433:5432"
+    volumes:
+      - ironlog-data:/var/lib/postgresql/data
+
+volumes:
+  ironlog-data:
